@@ -4,9 +4,9 @@ Author: Alissa Namazbayeva
 Date: December 6, 2026
 
 Business Questions:
-  1.
-  2.
-  3.
+    1. How does the default rate change as credit scores fall?
+    2. Which industries make the bank money, and which lose it?
+    3. Do riskier borrowers pay enough extra interest to cover the losses?
 
 AI Disclosure: I used ChatGPT for project setup guidance
 and Python syntax assistance.
@@ -204,18 +204,171 @@ print(df.shape)
 
 # ── 3. DERIVED COLUMNS ──────────────────────────
 
+# Identify defaulted loans.
+df["defaulted"] = (df["loan_status"] == "Default").astype(int)
+
+# Group borrowers by credit score.
+df["credit_group"] = pd.cut(
+    df["credit_score"],
+    bins=[0, 599, 649, 699, 749, 850],
+    labels=["Below 600", "600-649", "650-699",
+            "700-749", "750+"]
+)
 
 # ── 4. DESCRIPTIVE SUMMARY ──────────────────────
 
+print("\nDescriptive statistics (clean):")
+print(df.describe().to_string())
+
+print("\nLoan status counts:")
+print(df["loan_status"].value_counts())
+
+print("\nCredit score groups:")
+print(df["credit_group"].value_counts())
 
 # ── 5. BUSINESS QUESTION 1 ──────────────────────
 
+# How does the default rate change as credit scores fall?
+
+default_rates = df.groupby(
+    "credit_group", observed=True
+)["defaulted"].mean() * 100
+
+print("\nDefault rate by credit score (%):")
+print(default_rates.round(2))
+
+print(f"Below 600: {default_rates.loc['Below 600']:.2f}%")
+print(f"750 and above: {default_rates.loc['750+']:.2f}%")
+
+plt.figure(figsize=(9, 5))
+
+default_rates.plot(
+    kind="bar",
+    color="steelblue",
+    edgecolor="black"
+)
+
+plt.title("Loan Default Rate by Credit Score")
+plt.xlabel("Credit Score Range")
+plt.ylabel("Default Rate (%)")
+plt.xticks(rotation=0)
+plt.grid(axis="y", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("charts/default_rates.png", dpi=150, bbox_inches="tight")
+plt.show()
+plt.close()
+
+# Finding: Borrowers with credit scores below 600 had a
+# default rate of 27.34%, compared to 3.30% for borrowers
+# with credit scores of 750 or higher, indicating the first group (below 600) had more difficulty repaying its loans because 27.34% defaulted, compared to only 3.30% of the second group.
 
 # ── 6. BUSINESS QUESTION 2 ──────────────────────
 
+industry_profit = df.groupby("industry")["profit"].sum()
+
+print("\nTotal profit by industry:")
+print(industry_profit.sort_values(ascending=False).round(2))
+
+# Which industries make the bank money, and which lose it?
+result = df.groupby("industry")["profit"].sum()
+
+print(result.sort_values(ascending=False).round(2))
+
+plt.figure(figsize=(10, 6))
+
+industry_profit.sort_values().div(1000000).plot(
+    kind="barh",
+    color="teal",
+    edgecolor="black"
+)
+
+plt.title("Total Loan Profit by Industry")
+plt.xlabel("Total Profit (Millions of Dollars)")
+plt.ylabel("Industry")
+plt.axvline(0, color="black", linewidth=1)
+plt.grid(axis="x", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("charts/industry_profit.png", dpi=150, bbox_inches="tight")
+plt.show()
+plt.close()
+
+plt.figure(figsize=(10, 6))
+
+industry_profit.sort_values().div(1000000).plot(
+    kind="barh",
+    color="teal",
+    edgecolor="black"
+)
+
+plt.title("Total Loan Profit by Industry")
+plt.xlabel("Total Profit (Millions of Dollars)")
+plt.ylabel("Industry")
+plt.axvline(0, color="black", linewidth=1)
+plt.grid(axis="x", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("charts/industry_profit.png", dpi=150, bbox_inches="tight")
+plt.show()
+plt.close()
+
+# Finding: The tech industry generated the highest profit
+# of $1,965,365.72, while the restuarant industry experienced the
+# largest loss of $4,605,903.11
 
 # ── 7. BUSINESS QUESTION 3 ──────────────────────
 
+
+# Do riskier borrowers pay enough extra interest to cover the losses?
+
+risk_summary = df.groupby("credit_group", observed=True).agg(
+    average_rate=("interest_rate", "mean"),
+    total_profit=("profit", "sum"),
+    total_amount=("loan_amount", "sum")
+)
+
+print("\nInterest rates and profitability by credit score:")
+print(risk_summary.round(2))
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+risk_summary["average_rate"].plot(
+    kind="bar",
+    ax=axes[0],
+    color="steelblue",
+    edgecolor="black"
+)
+
+axes[0].set_title("Average Interest Rate by Credit Score")
+axes[0].set_xlabel("Credit Score Range")
+axes[0].set_ylabel("Average Interest Rate (%)")
+axes[0].tick_params(axis="x", rotation=30)
+axes[0].grid(axis="y", alpha=0.3)
+
+risk_summary["total_profit"].div(1000000).plot(
+    kind="bar",
+    ax=axes[1],
+    color="teal",
+    edgecolor="black"
+)
+
+axes[1].set_title("Total Profit by Credit Score")
+axes[1].set_xlabel("Credit Score Range")
+axes[1].set_ylabel("Total Profit (Millions of Dollars)")
+axes[1].tick_params(axis="x", rotation=30)
+axes[1].axhline(0, color="black", linewidth=1)
+axes[1].grid(axis="y", alpha=0.3)
+
+plt.tight_layout()
+plt.savefig("charts/risk_summary.png", dpi=150, bbox_inches="tight")
+plt.show()
+plt.close()
+
+
+# Finding: Borrowers with credit scores below 600 had an
+# average interest rate of 14.38% and generated a loss
+# of $1,480,853.75, indicating that Despite the higher average interest rate of 14.38%, the bank still experienced a net loss of $1,480,853.75 on those loans so far.
 
 # ── 8. SAVE CLEAN DATA ──────────────────────────
 
